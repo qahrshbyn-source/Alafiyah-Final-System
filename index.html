@@ -165,7 +165,7 @@ async function registerCloudAccount(){
   const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value;
   if(!email||password.length<8){showAuth('أدخل البريد الإلكتروني وكلمة مرور من 8 أحرف على الأقل.');return}
   authBusy(true);
-  const {data,error}=await cloud.auth.signUp({email,password});
+  const {data,error}=await cloud.auth.signUp({email,password,options:{emailRedirectTo:'https://qahrshbyn-source.github.io/Alafiyah-Final-System/'}});
   authBusy(false);
   if(error){showAuth('تعذر إنشاء الحساب: '+error.message);return}
   if(data.session){await startClinicSession(data.user)}
