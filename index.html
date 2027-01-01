@@ -12,6 +12,13 @@
 @media(max-width:1050px){.stats{grid-template-columns:repeat(2,1fr)}.two-col{grid-template-columns:1fr}.layout{grid-template-columns:205px minmax(0,1fr)}.main{padding:22px 18px}}
 @media(max-width:720px){.topbar{height:62px;padding:0 13px}.brand-mark{width:37px;height:37px}.brand h1{font-size:13px}.brand small{font-size:9px}.date-chip{display:none}.layout{display:block;min-height:calc(100vh - 62px)}.sidebar{display:none}.main{padding:18px 12px 88px}.page-head{margin-bottom:16px}.page-head h2{font-size:19px}.page-head p{font-size:10px}.stats{gap:9px}.stat{padding:13px;border-radius:15px}.stat .value{font-size:19px}.stat .symbol{font-size:18px;left:10px}.sale-layout{grid-template-columns:1fr}.panel{padding:14px}.mobile-nav{display:flex;position:fixed;bottom:0;right:0;left:0;z-index:30;background:#fffdfc;border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));justify-content:flex-start;gap:3px;overflow-x:auto;box-shadow:0 -7px 25px #74555a0d}.mobile-nav button{border:0;background:transparent;color:#8d7b81;display:grid;justify-items:center;gap:2px;font-size:9px;padding:5px 7px;border-radius:10px;min-width:58px;flex:0 0 auto}.mobile-nav button span{font-size:18px}.mobile-nav button.active{background:#f6e9ec;color:#8e5f6b}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.head-actions .btn{padding:8px 10px;font-size:10px}.modal{padding:15px}.invoice-sheet{padding:22px 16px;width:100%}.inv-brand h2{font-size:16px}.inv-meta{grid-template-columns:1fr 1fr}.inv-bottom{gap:10px}.inv-total{width:62%;max-width:62%}.inv-stamp{font-size:9px;padding:8px}.top-actions .btn{padding:7px 9px;font-size:10px}}
 
+/* بوابة الدخول ومؤشر المزامنة السحابية */
+.auth-gate{position:fixed;inset:0;z-index:200;background:linear-gradient(145deg,#fff7fa,#f5fffb);display:grid;place-items:center;padding:18px;overflow:auto}
+.auth-card{width:min(420px,100%);background:#fff;border:1px solid #f1d2df;border-radius:22px;padding:25px;box-shadow:0 20px 65px #a84b7020;text-align:center}
+.auth-card .brand-mark{margin:auto}.auth-card h2{margin:12px 0 4px;color:#9b315d}.auth-card>p{font-size:12px;color:#756575}
+.auth-card form{text-align:right;margin-top:20px}
+.cloud-status{position:fixed;left:10px;bottom:10px;z-index:25;background:#fff;border:1px solid #f1d2df;border-radius:20px;padding:5px 10px;color:#087f68;font-size:10px;box-shadow:0 3px 12px #0000000b}
+@media(max-width:720px){.cloud-status{bottom:72px;left:7px;font-size:9px}}
 /* الهوية النسائية الطبية المشرقة - إصدار التحسينات */
 :root{--bg:#FFF7FA;--surface:#FFFFFF;--surface2:#FFE9F1;--pink:#F5A8C3;--pink-dark:#CF4D7D;--sage:#A5E5D2;--sage-dark:#087F68;--gold:#F0C45F;--ink:#392B38;--muted:#756575;--line:#F1D2DF;--danger:#D94F63;--warning:#D99A32;--shadow:0 12px 35px rgba(190,91,130,.10);--radius:18px}
 body{background:linear-gradient(145deg,#FFF7FA 0%,#F5FFFB 55%,#FFF9EF 100%);color:var(--ink)}
@@ -63,12 +70,13 @@ tr:hover td{background:#FFF8FB}
 
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <div class="app">
 <header class="topbar">
   <div class="brand"><div class="brand-mark">✿</div><div><h1 id="brandName">العافية الطبية</h1><small>نظام إدارة العيادة</small></div></div>
-  <div class="top-actions"><span class="date-chip" id="todayLabel"></span><button class="btn soft" onclick="openBackup()">⇧ النسخ الاحتياطي</button></div>
+  <div class="top-actions"><span class="date-chip" id="todayLabel"></span><button class="btn soft" onclick="openBackup()">⇧ النسخ الاحتياطي</button><button class="btn" onclick="cloudSignOut()">خروج آمن</button></div>
 </header>
 <div class="layout">
 <aside class="sidebar">
@@ -103,7 +111,7 @@ tr:hover td{background:#FFF8FB}
   <button data-page="settings"><span>⚙</span>الإعدادات</button>
 </nav>
 </div>
-<div id="modalRoot"></div><div id="toastRoot"></div>
+<div id="modalRoot"></div><div id="toastRoot"></div><div id="authGate" class="auth-gate"></div><div id="cloudStatus" class="cloud-status">غير متصل</div>
 <script>
 'use strict';
 const STORE_KEY='alafiyah_medical_v1';
@@ -113,9 +121,91 @@ const num=v=>Math.max(0,Number(v)||0);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const defaultState=()=>({version:1,settings:{clinicName:'العافية الطبية',phone:'',address:'',note:'نتمنى لكم دوام الصحة والعافية',currency:'ريال',openingBalance:0},products:[],patients:[],suppliers:[],invoices:[],cash:[],salesDraft:[],lastInvoice:0});
+const SUPABASE_URL='https://wgoxshczechlnzkiepkt.supabase.co';
+const SUPABASE_KEY='sb_publishable_6AFZB_v-yLCh6sZ2_3mdCA_pA3LrYh2';
+const cloud=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let cloudUser=null,cloudReady=false,cloudSaveTimer=null,cloudSaveChain=Promise.resolve();
 let db=loadDB(),page='dashboard',cameraStream=null,scanTarget=null,scanReturnMarkup='',invoicePreviewId=null;
 function loadDB(){try{const raw=localStorage.getItem(STORE_KEY);if(!raw)return defaultState();const x=JSON.parse(raw);const state={...defaultState(),...x,settings:{...defaultState().settings,...(x.settings||{})}};state.suppliers=(Array.isArray(state.suppliers)?state.suppliers:[]).map(s=>({...s,balance:num(s.balance),transactions:Array.isArray(s.transactions)?s.transactions:[]}));state.products=Array.isArray(state.products)?state.products:[];return state}catch(e){return defaultState()}}
-function saveDB(){try{localStorage.setItem(STORE_KEY,JSON.stringify(db));return true}catch(e){toast('تعذر الحفظ. صدّر نسخة احتياطية واحذف بعض البيانات القديمة من المتصفح بعد حفظها.','error');return false}}
+function saveDB(){
+  try{localStorage.setItem(STORE_KEY,JSON.stringify(db));}
+  catch(e){toast('تعذر الحفظ المحلي. نزّل نسخة احتياطية فوراً.','error');return false}
+  if(cloudReady&&cloudUser){clearTimeout(cloudSaveTimer);cloudSaveTimer=setTimeout(()=>queueCloudSave(),700);}
+  return true;
+}
+function queueCloudSave(){
+  if(!cloudReady||!cloudUser)return;
+  const snapshot=JSON.parse(JSON.stringify(db)),userId=cloudUser.id;
+  cloudSaveChain=cloudSaveChain.then(async()=>{
+    const {error}=await cloud.from('clinic_state').upsert({user_id:userId,payload:snapshot},{onConflict:'user_id'});
+    if(error)throw error;
+    const status=document.getElementById('cloudStatus');if(status)status.textContent='متصل · تمت المزامنة';
+  }).catch(error=>{
+    console.error('Cloud save failed',error);
+    const status=document.getElementById('cloudStatus');if(status)status.textContent='تعذرت المزامنة · البيانات محفوظة محلياً';
+    toast('تعذرت مزامنة السحابة. بياناتك ما زالت محفوظة على هذا الجهاز.','error');
+  });
+}
+function showAuth(message=''){
+  cloudReady=false;
+  const gate=document.getElementById('authGate');
+  gate.innerHTML=`<div class="auth-card"><div class="brand-mark">✿</div><h2>العافية الطبية</h2><p>تسجيل الدخول الآمن لمزامنة بيانات العيادة</p><div id="authMessage" class="warning-box ${message?'':'hidden'}">${esc(message)}</div><form id="authForm" onsubmit="submitCloudAuth(event)"><div class="field"><label>البريد الإلكتروني</label><input id="authEmail" type="email" autocomplete="username" required placeholder="name@example.com"></div><div class="field" style="margin-top:12px"><label>كلمة المرور</label><input id="authPassword" type="password" autocomplete="current-password" minlength="8" required placeholder="8 أحرف على الأقل"></div><button class="btn primary" style="width:100%;margin-top:17px" type="submit">تسجيل الدخول</button><button class="btn soft" style="width:100%;margin-top:8px" type="button" onclick="registerCloudAccount()">إنشاء الحساب الأول</button></form><p class="muted tiny" style="line-height:1.8;margin-top:14px">بعد تسجيل الدخول يبقى النظام مفتوحاً للموظفين على هذا الجهاز. لا تشارك كلمة المرور.</p></div>`;
+  gate.classList.remove('hidden');
+}
+async function submitCloudAuth(e){
+  e.preventDefault();
+  const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value;
+  authBusy(true);
+  const {data,error}=await cloud.auth.signInWithPassword({email,password});
+  authBusy(false);
+  if(error){showAuth('تعذر تسجيل الدخول: '+error.message);return}
+  await startClinicSession(data.user);
+}
+async function registerCloudAccount(){
+  const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value;
+  if(!email||password.length<8){showAuth('أدخل البريد الإلكتروني وكلمة مرور من 8 أحرف على الأقل.');return}
+  authBusy(true);
+  const {data,error}=await cloud.auth.signUp({email,password});
+  authBusy(false);
+  if(error){showAuth('تعذر إنشاء الحساب: '+error.message);return}
+  if(data.session){await startClinicSession(data.user)}
+  else showAuth('تم إرسال رسالة تأكيد إلى بريدك الإلكتروني. أكّد البريد ثم ارجع وسجّل الدخول.');
+}
+function authBusy(b){document.querySelectorAll('#authForm button').forEach(x=>x.disabled=b)}
+async function startClinicSession(user){
+  cloudUser=user;cloudReady=false;
+  const status=document.getElementById('cloudStatus');if(status)status.textContent='جاري تحميل بيانات السحابة…';
+  const {data,error}=await cloud.from('clinic_state').select('payload').eq('user_id',user.id).maybeSingle();
+  if(error){showAuth('تعذر الوصول إلى قاعدة البيانات: '+error.message+' — تأكد من تنفيذ ملف إعداد قاعدة البيانات في Supabase.');return}
+  if(data?.payload){
+    const x=data.payload;
+    db={...defaultState(),...x,settings:{...defaultState().settings,...(x.settings||{})}};
+    db.products=Array.isArray(db.products)?db.products:[];
+    db.suppliers=(Array.isArray(db.suppliers)?db.suppliers:[]).map(s=>({...s,balance:num(s.balance),transactions:Array.isArray(s.transactions)?s.transactions:[]}));
+    try{localStorage.setItem(STORE_KEY,JSON.stringify(db))}catch(e){}
+  }else{
+    const local=loadDB();db=local;
+    const {error:saveError}=await cloud.from('clinic_state').insert({user_id:user.id,payload:db});
+    if(saveError){showAuth('تعذر إنشاء سجل العيادة: '+saveError.message);return}
+  }
+  cloudReady=true;
+  document.getElementById('authGate').classList.add('hidden');
+  const brand=document.getElementById('brandName');if(brand)brand.textContent=db.settings.clinicName;
+  render();
+  const st=document.getElementById('cloudStatus');if(st)st.textContent='متصل · تمت المزامنة';
+}
+async function cloudSignOut(){
+  if(!confirm('هل تريد تسجيل الخروج؟ ستبقى البيانات محفوظة في السحابة.'))return;
+  cloudReady=false;cloudUser=null;
+  await cloud.auth.signOut();
+  showAuth('تم تسجيل الخروج بأمان.');
+}
+async function initializeCloud(){
+  showAuth('سجّل الدخول بحساب العيادة. إذا لم تنشئ حساباً بعد، استخدم «إنشاء الحساب الأول».');
+  const {data,error}=await cloud.auth.getSession();
+  if(error){showAuth('تعذر التحقق من الجلسة: '+error.message);return}
+  if(data.session)await startClinicSession(data.session.user);
+}
 function toast(msg,type='ok'){const root=document.getElementById('toastRoot');root.innerHTML=`<div class="toast ${type==='error'?'error':''}">${esc(msg)}</div>`;setTimeout(()=>root.innerHTML='',3300)}
 function setPage(p){page=p;document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));render()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b){setPage(b.dataset.page)}});
@@ -407,9 +497,8 @@ function startScan(target){
 }
 function cancelScan(){const saved=scanReturnMarkup;closeModal();if(saved)document.getElementById('modalRoot').innerHTML=saved;scanReturnMarkup='';scanTarget=null}
 function stopCamera(){if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null}}
-// Initialize
- document.getElementById('brandName').textContent=db.settings.clinicName;
-render();
+// Initialize securely: render the clinic only after an authenticated cloud session.
+initializeCloud();
 </script>
 </body>
 </html>
