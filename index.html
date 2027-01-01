@@ -147,10 +147,24 @@ function saveInvoice(e){e.preventDefault();if(!saleCart.length){toast('أضف م
   const number=String(Math.max(db.lastInvoice||0,...db.invoices.map(i=>Number(i.number)||0))+1).padStart(5,'0');db.lastInvoice=Number(number);const invoiceId=uid();const invoice={id:invoiceId,number,date:today(),createdAt:Date.now(),patientId:patient?.id||null,patientName:patientName||'عميل نقدي',phone,seller:document.getElementById('saleSeller').value.trim(),method:document.getElementById('saleMethod').value,items:saleCart.map(x=>({...x})),subtotal,discount,total,paid,notes:document.getElementById('saleNotes').value.trim()};
   for(const l of saleCart){const p=db.products.find(x=>x.id===l.productId);p.qty=num(p.qty)-l.qty;const supplier=supplierForProduct(p);const cost=num(l.cost??p.cost)*num(l.qty);if(supplier&&cost>0){supplier.balance=num(supplier.balance)+cost;supplier.transactions.push({id:uid(),date:today(),createdAt:Date.now(),type:'sale_cost',amount:cost,productName:l.name,qty:num(l.qty),unitCost:num(l.cost??p.cost),invoiceId,invoiceNumber:number,description:`تكلفة ${l.name} المباع في الفاتورة #${number}`})}}
   db.invoices.push(invoice);if(paid>0)db.cash.push({id:uid(),date:today(),createdAt:Date.now(),type:'in',category:'تحصيل فاتورة',amount:paid,method:invoice.method,description:`فاتورة #${number} - ${invoice.patientName}`,reference:invoice.id});saleCart=[];saveDB();toast('تم حفظ الفاتورة وتحديث المخزون والصندوق ومستحقات الشركات');render();previewInvoice(invoice.id)}
-function inventoryView(){return `${header('المنتجات والمخزون','أضف منتجاتك يدوياً وتابع الكميات والأسعار',`<button class="btn primary" onclick="productModal()">＋ إضافة منتج</button>`)}<div class="panel"><div class="search-row"><input class="search-input" id="productSearch" placeholder="ابحث باسم المنتج أو الباركود" oninput="filterTable('productSearch','productsTable')"><span class="muted tiny">${db.products.length} منتج مسجل</span></div><div class="table-wrap"><table id="productsTable"><thead><tr><th>المنتج</th><th>الباركود</th><th>سعر الشراء</th><th>سعر البيع</th><th>الكمية</th><th>الصلاحية</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>${db.products.length?db.products.map(p=>`<tr data-search="${esc((p.name+' '+p.barcode).toLowerCase())}"><td><b>${esc(p.name)}</b><br><small class="muted">${esc(p.supplierName||'')}</small></td><td>${esc(p.barcode||'—')}</td><td>${money(p.cost)}</td><td class="amount">${money(p.price)}</td><td>${moneyQty(p.qty)}</td><td>${esc(p.expiry||'—')}</td><td>${num(p.qty)<=num(p.minQty)?'<span class="pill red">منخفض</span>':'<span class="pill">متوفر</span>'}</td><td><div class="actions"><button class="btn small" onclick="productModal('${p.id}')">تعديل</button><button class="btn small danger" onclick="archiveProduct('${p.id}')">إيقاف</button></div></td></tr>`).join(''):'<tr><td colspan="8"><div class="empty">لم تضف منتجات بعد. استخدم زر إضافة منتج للبدء.</div></td></tr>'}</tbody></table></div></div>`}
+function inventoryView(){return `${header('المنتجات والمخزون','أضف منتجاتك يدوياً وتابع الكميات والأسعار',`<button class="btn primary" onclick="productModal()">＋ إضافة منتج</button>`)}<div class="panel"><div class="search-row"><input class="search-input" id="productSearch" placeholder="ابحث باسم المنتج أو الباركود" oninput="filterTable('productSearch','productsTable')"><span class="muted tiny">${db.products.length} منتج مسجل</span></div><div class="table-wrap"><table id="productsTable"><thead><tr><th>المنتج</th><th>الباركود</th><th>سعر الشراء</th><th>سعر البيع</th><th>الكمية</th><th>الصلاحية</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>${db.products.length?db.products.map(p=>`<tr data-search="${esc((p.name+' '+p.barcode).toLowerCase())}"><td><b>${esc(p.name)}</b><br><small class="muted">${esc(p.supplierName||'')}</small></td><td>${esc(p.barcode||'—')}</td><td>${money(p.cost)}</td><td class="amount">${money(p.price)}</td><td>${moneyQty(p.qty)}</td><td>${esc(p.expiry||'—')}</td><td>${num(p.qty)<=num(p.minQty)?'<span class="pill red">منخفض</span>':'<span class="pill">متوفر</span>'}</td><td><div class="actions"><button class="btn small" onclick="productModal('${p.id}')">تعديل</button><button class="btn small danger" onclick="deleteProduct('${p.id}')">حذف</button></div></td></tr>`).join(''):'<tr><td colspan="8"><div class="empty">لم تضف منتجات بعد. استخدم زر إضافة منتج للبدء.</div></td></tr>'}</tbody></table></div></div>`}
 function filterTable(inputId,tableId){const q=document.getElementById(inputId).value.toLowerCase();document.querySelectorAll(`#${tableId} tbody tr`).forEach(r=>r.style.display=(r.dataset.search||r.textContent.toLowerCase()).includes(q)?'':'none')}
 function productModal(id=''){const p=db.products.find(x=>x.id===id)||{name:'',barcode:'',cost:'',price:'',qty:'',minQty:0,maxQty:'',expiry:'',supplierName:''};openModal(`<div class="modal-head"><h3>${id?'تعديل المنتج':'إضافة منتج جديد'}</h3><button class="close" onclick="closeModal()">×</button></div><form onsubmit="saveProduct(event,'${id}')"><div class="form-grid"><div class="field"><label>اسم المنتج *</label><input name="name" required value="${esc(p.name)}"></div><div class="field"><label>الباركود</label><div class="row"><input name="barcode" id="productBarcode" value="${esc(p.barcode)}" placeholder="امسح أو أدخل الباركود"><button class="btn gold" type="button" onclick="startScan('productBarcode')">▣</button></div></div><div class="field"><label>سعر الشراء</label><input name="cost" type="number" min="0" step="0.01" value="${esc(p.cost)}"></div><div class="field"><label>سعر البيع *</label><input name="price" required type="number" min="0" step="0.01" value="${esc(p.price)}"></div><div class="field"><label>أقل سعر بيع مسموح</label><input name="minPrice" type="number" min="0" step="0.01" value="${esc(p.minPrice??'')}"></div><div class="field"><label>أعلى سعر بيع مسموح</label><input name="maxPrice" type="number" min="0" step="0.01" value="${esc(p.maxPrice??'')}"></div><div class="field"><label>الكمية الحالية *</label><input name="qty" required type="number" min="0" step="0.01" value="${esc(p.qty)}"></div><div class="field"><label>حد التنبيه الأدنى للكمية</label><input name="minQty" type="number" min="0" step="0.01" value="${esc(p.minQty)}"></div><div class="field"><label>الحد الأعلى للكمية (اختياري)</label><input name="maxQty" type="number" min="0" step="0.01" value="${esc(p.maxQty)}"></div><div class="field"><label>تاريخ انتهاء الصلاحية</label><input name="expiry" type="date" value="${esc(p.expiry)}"></div><div class="field full"><label>الشركة / المورد</label><input name="supplierName" value="${esc(p.supplierName)}"></div></div><div class="row" style="justify-content:flex-end;margin-top:18px"><button type="button" class="btn" onclick="closeModal()">إلغاء</button><button class="btn primary" type="submit">حفظ المنتج</button></div></form>`)}
 function saveProduct(e,id){e.preventDefault();const f=new FormData(e.target),data={name:String(f.get('name')).trim(),barcode:String(f.get('barcode')).trim(),cost:num(f.get('cost')),price:num(f.get('price')),minPrice:num(f.get('minPrice')),maxPrice:num(f.get('maxPrice')),qty:num(f.get('qty')),minQty:num(f.get('minQty')),maxQty:num(f.get('maxQty')),expiry:String(f.get('expiry')||''),supplierName:String(f.get('supplierName')||'').trim(),active:true};if(!data.name){toast('أدخل اسم المنتج','error');return}if(data.maxQty>0&&data.qty>data.maxQty){toast('الكمية الحالية أكبر من الحد الأعلى المحدد','error');return}if(data.minPrice>0&&data.price<data.minPrice){toast('سعر البيع أقل من الحد الأدنى المسموح','error');return}if(data.maxPrice>0&&data.price>data.maxPrice){toast('سعر البيع أعلى من الحد الأقصى المسموح','error');return}const duplicate=db.products.find(p=>p.barcode&&data.barcode&&p.barcode===data.barcode&&p.id!==id);if(duplicate){toast('هذا الباركود مسجل لمنتج آخر','error');return}const supplier=data.supplierName?ensureSupplier(data.supplierName):null;data.supplierId=supplier?.id||'';if(id){const old=db.products.find(p=>p.id===id);if(old)Object.assign(old,data)}else db.products.push({id:uid(),createdAt:Date.now(),...data});saveDB();closeModal();toast(supplier?'تم حفظ المنتج وربطه بحساب الشركة':'تم حفظ المنتج');render()}
+function deleteProduct(id){
+  const p=db.products.find(x=>x.id===id);
+  if(!p)return;
+  const used=db.invoices.some(inv=>(inv.items||[]).some(item=>item.productId===id));
+  const warning=used
+    ? 'هذا المنتج موجود في فواتير سابقة. سيُحذف من قائمة المنتجات فقط، وستبقى تفاصيله محفوظة داخل الفواتير السابقة.'
+    : 'سيتم حذف المنتج نهائياً من قائمة المنتجات.';
+  if(!confirm(warning+'\\n\\nهل تريد المتابعة؟'))return;
+  db.products=db.products.filter(x=>x.id!==id);
+  saleCart=saleCart.filter(x=>x.productId!==id);
+  saveDB();
+  toast('تم حذف المنتج');
+  render();
+}
 function archiveProduct(id){const p=db.products.find(x=>x.id===id);if(!p)return;if(!confirm('سيتم إيقاف المنتج وإخفاؤه من البيع دون حذف سجلاته. متابعة؟'))return;p.active=false;saveDB();toast('تم إيقاف المنتج دون حذف بياناته');render()}
 function patientsView(){return `${header('المرضى والديون','ملفات المرضى والرصيد المتبقي وسجل التحصيل',`<button class="btn primary" onclick="patientModal()">＋ إضافة مريض</button>`)}<div class="panel"><div class="search-row"><input class="search-input" id="patientSearch" placeholder="ابحث باسم المريض أو الهاتف" oninput="filterTable('patientSearch','patientsTable')"></div><div class="table-wrap"><table id="patientsTable"><thead><tr><th>اسم المريض</th><th>الهاتف</th><th>عدد الفواتير</th><th>إجمالي الدين</th><th>الإجراء</th></tr></thead><tbody>${db.patients.length?db.patients.map(p=>`<tr data-search="${esc((p.name+' '+p.phone).toLowerCase())}"><td><b>${esc(p.name)}</b></td><td>${esc(p.phone||'—')}</td><td>${db.invoices.filter(i=>i.patientId===p.id).length}</td><td class="amount">${money(patientDebt(p.id))}</td><td><div class="actions"><button class="btn small" onclick="patientDetails('${p.id}')">التفاصيل</button><button class="btn small soft" onclick="patientPaymentModal('${p.id}')">＋ تحصيل دفعة</button></div></td></tr>`).join(''):'<tr><td colspan="5"><div class="empty">لا توجد ملفات مرضى بعد. تتم إضافة المريض تلقائياً عند حفظ فاتورة باسمه.</div></td></tr>'}</tbody></table></div></div>`}
 function patientModal(){openModal(`<div class="modal-head"><h3>إضافة مريض</h3><button class="close" onclick="closeModal()">×</button></div><form onsubmit="savePatient(event)"><div class="form-grid"><div class="field"><label>اسم المريض *</label><input name="name" required></div><div class="field"><label>رقم الهاتف</label><input name="phone" inputmode="tel"></div></div><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn" type="button" onclick="closeModal()">إلغاء</button><button class="btn primary">حفظ</button></div></form>`)}
@@ -168,7 +182,57 @@ function cashboxView(){const ins=db.cash.filter(x=>x.type==='in').reduce((a,x)=>
 function cashTable(items){return items.length?`<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>البيان</th><th>التصنيف</th><th>مقبوضات</th><th>مصروفات</th></tr></thead><tbody>${items.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.description)}</td><td>${esc(x.category)}</td><td class="amount" style="color:#5d8065">${x.type==='in'?money(x.amount):'—'}</td><td class="amount" style="color:#b66870">${x.type==='out'?money(x.amount):'—'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">لا توجد حركات في الصندوق حتى الآن.</div>'}
 function cashMovementModal(type){openModal(`<div class="modal-head"><h3>${type==='out'?'تسجيل مصروف':'تسجيل إيراد آخر'}</h3><button class="close" onclick="closeModal()">×</button></div><form onsubmit="saveCashMovement(event,'${type}')"><div class="form-grid"><div class="field"><label>المبلغ *</label><input name="amount" type="number" min="0.01" step="0.01" required></div><div class="field"><label>التصنيف</label><select name="category">${(type==='out'?['مصروف تشغيلي','مشتريات','رواتب','صيانة','أخرى']:['إيراد آخر','إيداع نقدي','أخرى']).map(x=>`<option>${x}</option>`).join('')}</select></div><div class="field full"><label>البيان *</label><input name="description" required placeholder="اكتب تفاصيل الحركة"></div></div><div class="row" style="justify-content:flex-end;margin-top:16px"><button type="button" class="btn" onclick="closeModal()">إلغاء</button><button class="btn primary">حفظ الحركة</button></div></form>`)}
 function saveCashMovement(e,type){e.preventDefault();const f=new FormData(e.target),amount=num(f.get('amount'));if(!amount){toast('أدخل مبلغاً صحيحاً','error');return}db.cash.push({id:uid(),date:today(),createdAt:Date.now(),type,category:String(f.get('category')),amount,description:String(f.get('description')).trim()});saveDB();closeModal();toast('تم تسجيل حركة الصندوق');render()}
-function invoicesView(){return `${header('سجل الفواتير','راجع الفواتير السابقة واعرضها أو صدّرها كصورة PNG') }<div class="panel"><div class="search-row"><input class="search-input" id="invoiceSearch" placeholder="ابحث برقم الفاتورة أو اسم المريض" oninput="filterTable('invoiceSearch','invoiceTable')"></div><div class="table-wrap"><table id="invoiceTable"><thead><tr><th>رقم الفاتورة</th><th>المريض</th><th>التاريخ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>${db.invoices.length?[...db.invoices].sort((a,b)=>b.createdAt-a.createdAt).map(i=>`<tr data-search="${esc((i.number+' '+i.patientName).toLowerCase())}"><td>#${esc(i.number)}</td><td>${esc(i.patientName)}</td><td>${esc(i.date)}</td><td>${money(i.total)}</td><td>${money(i.paid)}</td><td>${money(Math.max(0,i.total-i.paid))}</td><td>${statusPill(i)}</td><td><button class="btn small" onclick="previewInvoice('${i.id}')">عرض / صورة</button></td></tr>`).join(''):'<tr><td colspan="8"><div class="empty">لا توجد فواتير مسجلة.</div></td></tr>'}</tbody></table></div></div>`}
+function invoicesView(){return `${header('سجل الفواتير','راجع الفواتير السابقة واعرضها أو صدّرها كصورة PNG') }<div class="panel"><div class="search-row"><input class="search-input" id="invoiceSearch" placeholder="ابحث برقم الفاتورة أو اسم المريض" oninput="filterTable('invoiceSearch','invoiceTable')"></div><div class="table-wrap"><table id="invoiceTable"><thead><tr><th>رقم الفاتورة</th><th>المريض</th><th>التاريخ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>${db.invoices.length?[...db.invoices].sort((a,b)=>b.createdAt-a.createdAt).map(i=>`<tr data-search="${esc((i.number+' '+i.patientName).toLowerCase())}"><td>#${esc(i.number)}</td><td>${esc(i.patientName)}</td><td>${esc(i.date)}</td><td>${money(i.total)}</td><td>${money(i.paid)}</td><td>${money(Math.max(0,i.total-i.paid))}</td><td>${statusPill(i)}</td><td><div class="actions"><button class="btn small" onclick="previewInvoice('${i.id}')">عرض / صورة</button><button class="btn small danger" onclick="deleteInvoice('${i.id}')">حذف</button></div></td></tr>`).join(''):'<tr><td colspan="8"><div class="empty">لا توجد فواتير مسجلة.</div></td></tr>'}</tbody></table></div></div>`}
+function deleteInvoice(id){
+  const invoice=db.invoices.find(x=>x.id===id);
+  if(!invoice)return;
+
+  // Extra debt payments are recorded against the patient, not a specific invoice.
+  // Block deletion when such payments have already been allocated to this invoice.
+  const invoiceCollections=db.cash
+    .filter(x=>x.reference===id&&x.type==='in')
+    .reduce((sum,x)=>sum+num(x.amount),0);
+  if(num(invoice.paid)>invoiceCollections+0.01){
+    toast('لا يمكن حذف هذه الفاتورة لأنها استقبلت دفعات لاحقة من حساب ديون المريض. احفظ سجل الدفعات أولاً.', 'error');
+    return;
+  }
+
+  // Avoid creating a negative supplier balance if the invoice's supplier cost has already been settled.
+  const supplierReversals=[];
+  for(const supplier of db.suppliers){
+    const linked=(supplier.transactions||[]).filter(t=>t.type==='sale_cost'&&t.invoiceId===id);
+    const amount=linked.reduce((sum,t)=>sum+num(t.amount),0);
+    if(amount>0&&num(supplier.balance)+0.000001<amount){
+      toast('لا يمكن حذف الفاتورة لأن جزءاً من تكلفة المورد المرتبطة بها تم سداده بالفعل. راجع كشف حساب المورد أولاً.', 'error');
+      return;
+    }
+    if(linked.length)supplierReversals.push({supplier,linked,amount});
+  }
+
+  const itemCount=(invoice.items||[]).length;
+  if(!confirm('هل تريد حذف الفاتورة رقم #'+invoice.number+'؟\\n\\nسيُعاد مخزون الأصناف، وستُحذف حركة التحصيل المرتبطة بها وتُعكس مستحقات المورد المرتبطة بها. لا يمكن التراجع عن هذا الإجراء.'))return;
+
+  // Return sold quantities to products that still exist.
+  for(const item of (invoice.items||[])){
+    const product=db.products.find(p=>p.id===item.productId);
+    if(product)product.qty=num(product.qty)+num(item.qty);
+  }
+
+  // Reverse supplier sale-cost entries created by this invoice.
+  for(const entry of supplierReversals){
+    entry.supplier.balance=Math.max(0,num(entry.supplier.balance)-entry.amount);
+    entry.supplier.transactions=(entry.supplier.transactions||[]).filter(t=>!(t.type==='sale_cost'&&t.invoiceId===id));
+  }
+
+  // Remove the invoice's directly linked cash collection.
+  db.cash=db.cash.filter(x=>x.reference!==id);
+  db.invoices=db.invoices.filter(x=>x.id!==id);
+
+  saveDB();
+  closeModal();
+  toast('تم حذف الفاتورة وإرجاع الكميات إلى المخزون');
+  render();
+}
 function reportsView(){const total=db.invoices.reduce((a,i)=>a+num(i.total),0),paid=db.invoices.reduce((a,i)=>a+num(i.paid),0),cost=db.invoices.reduce((a,i)=>a+i.items.reduce((b,x)=>{const p=db.products.find(p=>p.id===x.productId);return b+num(x.cost??p?.cost)*num(x.qty)},0),0);const last7=Array.from({length:7},(_,n)=>{const d=new Date();d.setDate(d.getDate()-(6-n));const key=d.toISOString().slice(0,10),val=db.invoices.filter(i=>i.date===key).reduce((a,i)=>a+num(i.total),0);return {key,label:new Intl.DateTimeFormat('ar-EG',{weekday:'short'}).format(d),val}}),max=Math.max(1,...last7.map(x=>x.val));return `${header('التقارير والإحصائيات','ملخص الأداء المالي والمبيعات') }<section class="grid stats">${stat('إجمالي المبيعات',money(total),'كل الفواتير المسجلة','▤')}${stat('إجمالي التحصيل',money(paid),'المبالغ المدفوعة','◉')}${stat('إجمالي الديون',money(total-paid),'المبالغ المتبقية','♡')}${stat('صافي المبيعات قبل المصروفات',money(total-cost),'بعد تكلفة المنتجات المتاحة','✿')}</section><div class="grid two-col"><div class="panel"><div class="panel-head"><h3>المبيعات خلال آخر 7 أيام</h3></div><div class="chart">${last7.map(x=>`<div class="bar-col"><b>${x.val?moneyQty(x.val):'—'}</b><div class="bar" style="height:${Math.max(3,x.val/max*72)}%"></div><small>${x.label}</small></div>`).join('')}</div></div><div class="panel"><div class="panel-head"><h3>ملخص التشغيل</h3></div><div class="row" style="justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)"><span class="muted">عدد الفواتير</span><b>${db.invoices.length}</b></div><div class="row" style="justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)"><span class="muted">عدد المرضى</span><b>${db.patients.length}</b></div><div class="row" style="justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)"><span class="muted">عدد المنتجات النشطة</span><b>${db.products.filter(p=>p.active!==false).length}</b></div><div class="row" style="justify-content:space-between;padding:10px 0"><span class="muted">رصيد الصندوق</span><b>${money(cashBalance())}</b></div></div></div><div class="row" style="margin-top:15px;justify-content:flex-end"><button class="btn gold" onclick="exportCSV()">⇩ تصدير الفواتير CSV</button></div>`}
 function alertsView(){const low=db.products.filter(p=>p.active!==false&&num(p.qty)<=num(p.minQty)),expired=db.products.filter(p=>p.expiry&&daysTo(p.expiry)<0),soon=db.products.filter(p=>p.expiry&&daysTo(p.expiry)>=0&&daysTo(p.expiry)<=30);const group=(title,arr,cls)=>`<div class="panel" style="margin-bottom:13px"><div class="panel-head"><h3>${title}</h3><span class="pill ${cls}">${arr.length}</span></div>${arr.length?`<div class="table-wrap"><table><thead><tr><th>المنتج</th><th>الكمية</th><th>تاريخ الصلاحية</th></tr></thead><tbody>${arr.map(p=>`<tr><td>${esc(p.name)}</td><td>${moneyQty(p.qty)}</td><td>${esc(p.expiry||'—')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">لا توجد تنبيهات في هذه الفئة.</div>'}</div>`;return `${header('التنبيهات','تابع انخفاض الكميات وتواريخ انتهاء الصلاحية')}${group('مخزون منخفض',low,'red')}${group('صلاحية منتهية',expired,'red')}${group('تنتهي خلال 30 يوماً',soon,'gold')}`}
 function daysTo(date){return Math.ceil((new Date(date+'T00:00:00')-new Date(today()+'T00:00:00'))/86400000)}
@@ -185,8 +249,132 @@ function restoreData(e){const file=e.target.files?.[0];if(!file)return;const rea
 function exportCSV(){const rows=[['رقم الفاتورة','التاريخ','المريض','الهاتف','الإجمالي','المدفوع','المتبقي','الحالة'],...db.invoices.map(i=>[i.number,i.date,i.patientName,i.phone,i.total,i.paid,Math.max(0,i.total-i.paid),Math.max(0,i.total-i.paid)===0?'مدفوعة':'غير مكتملة'])];const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=`alafiyah-invoices-${today()}.csv`;a.click();URL.revokeObjectURL(a.href);toast('تم تصدير سجل الفواتير')}
 let scannerAudioCtx=null;function prepareScanAudio(){try{const Ctx=window.AudioContext||window.webkitAudioContext;if(Ctx&&!scannerAudioCtx)scannerAudioCtx=new Ctx();if(scannerAudioCtx?.state==='suspended')scannerAudioCtx.resume()}catch(e){}}
 function playScanBeep(){try{prepareScanAudio();if(!scannerAudioCtx)return;const now=scannerAudioCtx.currentTime;[0,0.13].forEach((delay,index)=>{const osc=scannerAudioCtx.createOscillator(),gain=scannerAudioCtx.createGain();osc.type='sine';osc.frequency.value=index?1040:760;gain.gain.setValueAtTime(0.0001,now+delay);gain.gain.exponentialRampToValueAtTime(0.16,now+delay+0.012);gain.gain.exponentialRampToValueAtTime(0.0001,now+delay+0.085);osc.connect(gain);gain.connect(scannerAudioCtx.destination);osc.start(now+delay);osc.stop(now+delay+0.09)})}catch(e){}}
-function startScan(target){prepareScanAudio();const returnMarkup=document.getElementById('modalRoot').innerHTML;scanReturnMarkup=returnMarkup;if(!navigator.mediaDevices?.getUserMedia){toast('المتصفح لا يدعم تشغيل الكاميرا هنا','error');return}if(!('BarcodeDetector'in window)){toast('ماسح الباركود غير مدعوم في هذا المتصفح. أدخل الباركود يدوياً أو استخدم Chrome محدثاً.','error');return}scanTarget=target;openModal(`<div class="modal-head"><h3>مسح الباركود بالكاميرا</h3><button class="close" onclick="cancelScan()">×</button></div><div class="camera-box"><video id="scanVideo" autoplay muted playsinline></video><div class="camera-frame"></div></div><p class="muted tiny">وجّه الباركود داخل الإطار. سيُضاف فقط إذا كان مسجلاً وله كمية متاحة في المخزون، مع صوت تأكيد.</p><button class="btn" onclick="cancelScan()">إغلاق الكاميرا</button>`);try{navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}).then(async stream=>{cameraStream=stream;const video=document.getElementById('scanVideo');if(!video){stopCamera();return}video.srcObject=stream;await video.play();const detector=new BarcodeDetector({formats:['ean_13','ean_8','code_128','code_39','upc_a','upc_e','qr_code']});let locked=false;const scan=async()=>{if(locked||!cameraStream||!document.getElementById('scanVideo'))return;try{const codes=await detector.detect(video);if(codes.length){const scannedValue=String(codes[0].rawValue||'').trim();if(scannedValue){locked=true;const targetId=scanTarget;const saved=scanReturnMarkup;closeModal();if(saved)document.getElementById('modalRoot').innerHTML=saved;const input=document.getElementById(targetId);if(input){input.value=scannedValue;input.dispatchEvent(new Event('input',{bubbles:true}));if(targetId==='saleSearch'){const found=db.products.find(p=>p.active!==false&&String(p.barcode||'').trim()===scannedValue);if(!found)toast('الباركود غير مسجل في المنتجات. لم تتم إضافة أي صنف.','error');else if(num(found.qty)<=0)toast('المنتج مسجل لكن كميته صفر في المخزون.','error');else if(addToCart(found.id,true)){input.value='';const results=document.getElementById('saleResults');if(results)results.innerHTML=''}}else{playScanBeep();toast('تمت قراءة الباركود: '+scannedValue)}return}}}}catch(e){}if(!locked)requestAnimationFrame(scan)};requestAnimationFrame(scan)}).catch(e=>{stopCamera();toast('تعذر تشغيل الكاميرا. تأكد من منح إذن الكاميرا واستخدام رابط HTTPS.','error')})}catch(e){stopCamera();toast('تعذر تشغيل الكاميرا. تأكد من منح إذن الكاميرا واستخدام رابط HTTPS.','error')}}
-function cancelScan(){const saved=scanReturnMarkup;closeModal();if(saved)document.getElementById('modalRoot').innerHTML=saved;scanReturnMarkup=''}
+function playScanError(){
+  try{
+    prepareScanAudio();
+    if(!scannerAudioCtx)return;
+    const now=scannerAudioCtx.currentTime;
+    [0,0.16,0.32].forEach((delay,index)=>{
+      const osc=scannerAudioCtx.createOscillator(),gain=scannerAudioCtx.createGain();
+      osc.type='triangle';
+      osc.frequency.value=[310,230,310][index];
+      gain.gain.setValueAtTime(0.0001,now+delay);
+      gain.gain.exponentialRampToValueAtTime(0.14,now+delay+0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001,now+delay+0.10);
+      osc.connect(gain);
+      gain.connect(scannerAudioCtx.destination);
+      osc.start(now+delay);
+      osc.stop(now+delay+0.11);
+    });
+  }catch(e){}
+}
+function startScan(target){
+  prepareScanAudio();
+  const modalRoot=document.getElementById('modalRoot');
+  scanReturnMarkup=modalRoot.innerHTML;
+  scanTarget=target;
+
+  if(!navigator.mediaDevices?.getUserMedia){
+    playScanError();
+    toast('المتصفح لا يدعم تشغيل الكاميرا هنا','error');
+    return;
+  }
+  if(!('BarcodeDetector'in window)){
+    playScanError();
+    toast('ماسح الباركود غير مدعوم في هذا المتصفح. أدخل الباركود يدوياً أو استخدم Chrome محدثاً.','error');
+    return;
+  }
+
+  openModal('<div class="modal-head"><h3>ماسح الباركود المستمر</h3><button class="close" onclick="cancelScan()">×</button></div><div class="camera-box"><video id="scanVideo" autoplay muted playsinline></video><div class="camera-frame"></div></div><p class="muted tiny">وجّه كل باركود داخل الإطار. ستبقى الكاميرا مفتوحة وتُضاف المنتجات تباعاً مع صوت نجاح، وصوت مختلف عند عدم قبول الباركود.</p><button class="btn" onclick="cancelScan()">إغلاق الكاميرا</button>');
+
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})
+    .then(async stream=>{
+      if(!document.getElementById('scanVideo')){
+        stream.getTracks().forEach(track=>track.stop());
+        return;
+      }
+      cameraStream=stream;
+      const video=document.getElementById('scanVideo');
+      video.srcObject=stream;
+      await video.play();
+
+      const detector=new BarcodeDetector({formats:['ean_13','ean_8','code_128','code_39','upc_a','upc_e','qr_code']});
+      let busy=false;
+      let lastValue='';
+      let lastSeenAt=0;
+
+      const scan=async()=>{
+        if(!cameraStream||!document.getElementById('scanVideo'))return;
+        if(!busy){
+          busy=true;
+          try{
+            const codes=await detector.detect(video);
+            const scannedValue=String(codes[0]?.rawValue||'').trim();
+            if(scannedValue){
+              const now=Date.now();
+              if(scannedValue===lastValue){
+                // Keep suppressing the same visible label until it leaves the camera view.
+                lastSeenAt=now;
+              }else{
+                lastValue=scannedValue;
+                lastSeenAt=now;
+
+                const targetId=scanTarget;
+                if(targetId==='saleSearch'){
+                  const found=db.products.find(p=>p.active!==false&&String(p.barcode||'').trim()===scannedValue);
+                  if(!found){
+                    playScanError();
+                    toast('الباركود غير مسجل في المنتجات. لم تتم إضافة أي صنف.','error');
+                  }else if(num(found.qty)<=0){
+                    playScanError();
+                    toast('المنتج مسجل لكن كميته صفر في المخزون.','error');
+                  }else if(addToCart(found.id,true)){
+                    const input=document.getElementById('saleSearch');
+                    if(input)input.value='';
+                    const results=document.getElementById('saleResults');
+                    if(results)results.innerHTML='';
+                    toast('تمت إضافة '+found.name+' إلى الفاتورة');
+                  }else{
+                    playScanError();
+                  }
+                }else{
+                  const saved=scanReturnMarkup;
+                  closeModal();
+                  if(saved)modalRoot.innerHTML=saved;
+                  const input=document.getElementById(targetId);
+                  if(input){
+                    input.value=scannedValue;
+                    input.dispatchEvent(new Event('input',{bubbles:true}));
+                    playScanBeep();
+                    toast('تمت قراءة الباركود بنجاح');
+                  }else{
+                    playScanError();
+                  }
+                  scanReturnMarkup='';
+                  return;
+                }
+              }
+            }else if(Date.now()-lastSeenAt>900){
+              lastValue='';
+            }
+          }catch(e){
+            // Keep the camera running; transient frame-read errors are harmless.
+          }finally{
+            busy=false;
+          }
+        }
+        if(cameraStream&&document.getElementById('scanVideo'))requestAnimationFrame(scan);
+      };
+
+      requestAnimationFrame(scan);
+    })
+    .catch(e=>{
+      stopCamera();
+      playScanError();
+      toast('تعذر تشغيل الكاميرا. تأكد من منح إذن الكاميرا واستخدام رابط HTTPS.','error');
+    });
+}
+function cancelScan(){const saved=scanReturnMarkup;closeModal();if(saved)document.getElementById('modalRoot').innerHTML=saved;scanReturnMarkup='';scanTarget=null}
 function stopCamera(){if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null}}
 // Initialize
  document.getElementById('brandName').textContent=db.settings.clinicName;
