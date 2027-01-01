@@ -158,7 +158,7 @@ function deleteProduct(id){
   const warning=used
     ? 'هذا المنتج موجود في فواتير سابقة. سيُحذف من قائمة المنتجات فقط، وستبقى تفاصيله محفوظة داخل الفواتير السابقة.'
     : 'سيتم حذف المنتج نهائياً من قائمة المنتجات.';
-  if(!confirm(warning+'\\n\\nهل تريد المتابعة؟'))return;
+  if(!confirm(warning+'\n\nهل تريد المتابعة؟'))return;
   db.products=db.products.filter(x=>x.id!==id);
   saleCart=saleCart.filter(x=>x.productId!==id);
   saveDB();
@@ -210,7 +210,7 @@ function deleteInvoice(id){
   }
 
   const itemCount=(invoice.items||[]).length;
-  if(!confirm('هل تريد حذف الفاتورة رقم #'+invoice.number+'؟\\n\\nسيُعاد مخزون الأصناف، وستُحذف حركة التحصيل المرتبطة بها وتُعكس مستحقات المورد المرتبطة بها. لا يمكن التراجع عن هذا الإجراء.'))return;
+  if(!confirm('هل تريد حذف الفاتورة رقم #'+invoice.number+'؟\n\nسيُعاد مخزون الأصناف، وستُحذف حركة التحصيل المرتبطة بها وتُعكس مستحقات المورد المرتبطة بها. لا يمكن التراجع عن هذا الإجراء.'))return;
 
   // Return sold quantities to products that still exist.
   for(const item of (invoice.items||[])){
